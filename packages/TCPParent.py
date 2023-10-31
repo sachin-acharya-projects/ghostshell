@@ -5,13 +5,25 @@ import socket
 import sys
 init(autoreset=True)
 
-__all__ = ['TCPParent']
+__all__ = ['TCPParent', 'generalPrint']
+
+
+def generalPrint(symbol: str, heading: str, message: str):
+    return f"""{Fore.WHITE}[{symbol}] {Fore.LIGHTGREEN_EX}{heading}
+{Fore.CYAN}
+{message}\n
+"""
 
 
 class TCPParent(ABC):
-    def __init__(self, IP: str, PORT: int) -> None:
+    programName = "HackSpolit"
+    endingStatement = f"\n{Fore.CYAN}{programName} - Keep Thinking outside the Box, Keep Hacking."
+    HEADER_LENGTH: int = 10
+
+    def __init__(self, IP: str, PORT: int | str) -> None:
+        "Parent Class for TCPPython - Define some common methods and variables"
         self.__IP = IP
-        self.__PORT = int(PORT) if isinstance(PORT, str) else PORT
+        self.__PORT = int(PORT)
 
         self.__socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.__socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -27,27 +39,37 @@ class TCPParent(ABC):
         raise NotImplementedError(
             "Abstract Method must be redeclared within the child class.")
 
+    def read(self, client: socket.socket, encoding: str = "utf-8", decode: bool = True) -> str | bytes:
+        response_header = client.recv(self.HEADER_LENGTH).decode()
+        response_header = int(response_header)
+        response = client.recv(response_header)
+        return response.decode(encoding) if decode else response
+
     def terminalClean(self, mode: Literal['clean', 'clear']) -> None:
         if mode == 'clean':
             print(f"\033c", end="")
         else:
             print(f"\033[2J\033[150000A", end="")
 
-    def __getTerminalString(self, username: str, hostname: str, name: str = "HackSploit", currentDir: str = "~"):
+    def getTerminalString(self, username: str, hostname: str, currentDir: str = "~", name: str = "HackSploit") -> str:
         "For ServerSide Terminal"
         return f"┌──\033[1;34m({username}@{hostname})\033[1;37m - {name}\n│\033[1;35m ({currentDir})\033[1;37m\n└──$ \033[0;37m"
 
-    def __send(self, client: socket.socket, string: str, printSuccess: bool = False) -> bool:
-        bytes_sent = client.send(string.encode('utf-8'))
-        if bytes_sent != len(string):
-            self._styled_print("Failed to send all the data",
-                               message_type="error")
+    def send(self, client: socket.socket, string: str, printSuccess: bool = False, encoding: str = 'utf-8') -> bool:
+        msg_header = f"{len(string):<{self.HEADER_LENGTH}}".encode(encoding)
+        message = msg_header + string.encode(encoding)
+        bytes_sent = client.send(message)
+        if bytes_sent != len(message):
+            self._styled_print(
+                "Failed to send all the data",
+                message_type="error"
+            )
             return False
         if printSuccess:
             self._styled_print("Data sent successfully", message_type="okay")
         return True
 
-    def __styled_print(self, message: str, heading: str | None = None, message_type: Literal['internal', 'info', 'okay', 'error'] = 'internal') -> None:
+    def styled_print(self, message: str, heading: str | None = None, message_type: Literal['internal', 'info', 'okay', 'error'] = 'internal', space: int = 4) -> None:
         markers = {
             "internal": "*",
             "info": "@",
@@ -62,8 +84,10 @@ class TCPParent(ABC):
             "error": [Fore.RED, Fore.LIGHTRED_EX]
         }
 
+        space = " " * space
+
         if heading:
-            heading = f"{heading}:    "
+            heading = f"{heading}{space}"
         else:
             heading = ''
 
