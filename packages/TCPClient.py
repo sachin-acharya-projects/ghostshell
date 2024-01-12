@@ -35,13 +35,14 @@ class TCPClient(TCPParent):
             )
 
             self.__socket.send(f"x-t{json_data}".encode())
-            sys.stdout.write(
-                generalPrint(
-                    "*",
-                    "Connection Successful",
-                    f"""    {self.__IP}:{self.__PORT}\n    http://{self.__IP}:{self.__PORT}""",
+            if not "--set-gui" in sys.argv:
+                sys.stdout.write(
+                    generalPrint(
+                        "*",
+                        "Connection Successful",
+                        f"""    {self.__IP}:{self.__PORT}\n    http://{self.__IP}:{self.__PORT}""",
+                    )
                 )
-            )
 
             self.__handleCommand()
         except ConnectionRefusedError:
@@ -64,8 +65,8 @@ class TCPClient(TCPParent):
                 f"Cannot connect to the IP '{self.__IP}:{self.__PORT}'",
                 "ConnectionError",
             )
-        except Exception as e:
-            self.__printErrorAndExit(f"{e}", "Unhandled Error")
+        # except Exception as e:
+        #     self.__printErrorAndExit(f"{e}", "Unhandled Error")
 
     def __handleCommand(self):
         while True:

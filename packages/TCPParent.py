@@ -109,8 +109,14 @@ class TCPParent(ABC):
             heading = ""
 
         method = sys.stderr if message_type == "error" else sys.stdout
+        if "--set-gui" in sys.argv:
+            method = PlainPrint
         marker = markers[message_type]
         head_color, body_color = colors[message_type]
         method.write(
             f"{Fore.WHITE}[{marker}] {head_color}{heading}{body_color}{message}\n"
         )
+
+class PlainPrint:
+    def write(arg):
+        print(arg)

@@ -1,0 +1,5 @@
+pypiwin32
+pycryptodome
+pyreadline3
+colorama
+ngrok
