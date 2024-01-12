@@ -2,7 +2,11 @@ __pycache__
 test.py
 outfile.txt
 errfile.txt
+base
+output
 
 #! Temporary
 DataFormat.py
 COMMAND_HANDLE.py
+
+Given
