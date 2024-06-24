@@ -1,12 +1,8 @@
+# Potentially Password containing file
+*.json
+
+# Python Caches
 __pycache__
-test.py
-outfile.txt
-errfile.txt
+
+# Virtual Environment
 base
-output
-
-#! Temporary
-DataFormat.py
-COMMAND_HANDLE.py
-
-Passwords.json
