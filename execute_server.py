@@ -1,4 +1,4 @@
-from packages import TCPServer
+from packages.TCPServer import TCPServer
 from pyngrok import ngrok
 
 IP: str = "127.0.0.1" # or Loop-back IP

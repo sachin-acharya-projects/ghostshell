@@ -1,3 +1,7 @@
+import platform
+
 from .TCPServer import *
-from .TCPClient import *
+
+if platform.system() == "Windows":
+    from .TCPClient import *
 from .Constants import *

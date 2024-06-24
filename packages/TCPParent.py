@@ -47,10 +47,13 @@ class TCPParent(ABC):
     def read(
         self, client: socket.socket, encoding: str = "utf-8", decode: bool = True
     ) -> str | bytes:
-        response_header = client.recv(self.HEADER_LENGTH).decode()
-        response_header = int(response_header)
-        response = client.recv(response_header)
-        return response.decode(encoding) if decode else response
+        response_header = client.recv(self.HEADER_LENGTH)
+
+        if response_header:
+            response_header = int(response_header.decode())
+            response = client.recv(response_header)
+            return response.decode(encoding) if decode else response
+        return "" if decode else b""
 
     def terminalClean(self, mode: Literal["clean", "clear"]) -> None:
         if mode == "clean":

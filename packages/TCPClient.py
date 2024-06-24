@@ -7,8 +7,8 @@ from typing import Literal
 import json
 import sys
 import os
-import platform
 from colorama import Fore, init
+import platform
 
 init(autoreset=True)
 
@@ -77,6 +77,7 @@ class TCPClient(TCPParent):
                 )
                 if response.strip().startswith("!"):
                     response = response.lstrip().removeprefix("!")
+                    
                 if (
                     response in EXTERNAL_COMMANDS
                     or response.split(" ")[0] in EXTERNAL_COMMANDS
