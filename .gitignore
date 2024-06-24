@@ -7,3 +7,7 @@ __pycache__
 # Virtual Environment
 base
 !Package/Base
+
+# Pyinstaller
+build
+app_entry.spec

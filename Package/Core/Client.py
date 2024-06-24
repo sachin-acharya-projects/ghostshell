@@ -13,8 +13,8 @@ __all__ = ["Client"]
 
 
 class Client(TCPBase):
-    def __init__(self, IP: str, PORT: int | str) -> None:
-        self.no_stdout: bool = True if "--no-stdout" in sys.argv else False
+    def __init__(self, IP: str, PORT: int | str, no_stdout: bool = False) -> None:
+        self.no_stdout: bool = no_stdout
         super().__init__(IP, PORT)
 
     def listen(self) -> None:
@@ -67,12 +67,9 @@ class Client(TCPBase):
                 return
 
             if not self.no_stdout:
-                try:
-                    self.styled_print(
-                        f"{Fore.CYAN}{command}", "Command Received ->", "okay", 1
-                    )
-                except Exception as e:
-                    print(e)
+                self.styled_print(
+                    f"{Fore.CYAN}{command}", "Command Received ->", "okay", 1
+                )
 
             if command.startswith("!"):
                 command = command.lstrip().removeprefix("!").lstrip()
@@ -174,10 +171,12 @@ class Client(TCPBase):
             try:
                 self.send(MOD_IDENTIFIER["exited"])
                 self.close()
-                print(self.farewellStatement)
+                if not self.no_stdout:
+                    print(self.farewellStatement)
                 sys.exit(0)
             except Exception as e:
-                print(e)
+                if not self.no_stdout:
+                    print(e)
 
     def execute_shell(self, command: str, send: bool = False) -> Tuple[bytes, bytes]:
         """Execute shell commands using subprocess module.
@@ -228,7 +227,7 @@ class Client(TCPBase):
                 f"{Fore.CYAN}\n{message_.removeprefix(mod)}", "Response Sent", "okay", 1
             )
             return True
-        
+
         self.styled_print(
             f"{Fore.CYAN}Failed to send response back.",
             "Response Failed ->",
@@ -244,6 +243,10 @@ class Client(TCPBase):
             ...
 
     def __logErrorAndExit(self, message: str, heading: str | None = None) -> None:
-        self.styled_print(message, heading, "error")
-        self.socket.close()
+        if not self.no_stdout:
+            self.styled_print(message, heading, "error")
+        try:
+            self.socket.close()
+        except ConnectionAbortedError:
+            ...
         sys.exit(1)
