@@ -1,4 +1,4 @@
-.PHONY: install lint format typecheck clean run-server run-client build publish
+.PHONY: help install lint format typecheck clean run-server run-client build publish build-payload
 
 # Python environment variables
 PYTHON := python3
@@ -6,51 +6,63 @@ VENV := venv
 BIN := $(VENV)/bin
 PIP := $(BIN)/pip
 
-# Define the package directory
+# Package configuration
 PACKAGE := ghostshell
 BIN_NAME := ghostshell
 
-# Create virtual environment and install dependencies
-install:
+# Payload configuration
+PAYLOAD_HOST ?= 127.0.0.1
+PAYLOAD_PORT ?= 5555
+
+help:
+	@echo "Usage: make [target] [variables]"
+	@echo ""
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
+
+install: ## Setup virtual environment and install dependencies
 	$(PYTHON) -m venv $(VENV)
 	$(PIP) install --upgrade pip
 	$(PIP) install -e .
-	$(PIP) install ruff mypy build twine
+	$(PIP) install ruff mypy build twine pyinstaller
 
-# Run linters
-lint:
+lint: ## Run static analysis checks
 	$(BIN)/ruff check $(PACKAGE)/
 
-# Apply formatting fixes
-format:
+format: ## Apply automated code formatting
 	$(BIN)/ruff check --fix $(PACKAGE)/
 	$(BIN)/ruff format $(PACKAGE)/
 
-# Run static type checking
-typecheck:
+typecheck: ## Run static type checking
 	$(BIN)/mypy $(PACKAGE)/
 
-# Build the package
-build:
+build: ## Build the Python package for distribution
 	rm -rf dist/
 	$(BIN)/python -m build
 
-# Publish to PyPI
-publish: build
+build-payload: ## Generate background client (Usage: make build-payload PAYLOAD_HOST=x PAYLOAD_PORT=y)
+	@echo "Building background payload for $(PAYLOAD_HOST):$(PAYLOAD_PORT)..."
+	@echo "import os; os.environ['GHOSTSHELL_HOST']='$(PAYLOAD_HOST)'; os.environ['GHOSTSHELL_PORT']='$(PAYLOAD_PORT)';" > build_env.py
+	@cat ghostshell/client_payload.py >> build_env.py
+	$(BIN)/pyinstaller --noconsole --onefile --name ghostshell-client --distpath bin/ --clean build_env.py
+	@rm build_env.py
+	@echo "Payload generated in bin/ghostshell-client"
+
+publish: build ## Build and publish the package to PyPI
 	$(BIN)/twine upload dist/*
 
-# Start the server
-run-server:
+run-server: ## Start the GhostShell server
 	$(BIN)/$(BIN_NAME) -v
 
-# Start the client
-run-client:
+run-client: ## Start the GhostShell client
 	$(BIN)/$(BIN_NAME) -c -v
 
-# Clean build artifacts
-clean:
+clean: ## Remove all build artifacts, environments, and caches
 	rm -rf $(VENV)
 	rm -rf .ruff_cache
 	rm -rf .mypy_cache
 	rm -rf *.egg-info
+	rm -rf dist/
+	rm -rf build/
+	rm -rf bin/
+	rm -rf *.spec
 	find . -type d -name "__pycache__" -exec rm -rf {} +

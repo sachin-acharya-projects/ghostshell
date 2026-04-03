@@ -75,7 +75,12 @@ SERVER_COMMANDS: List[Command] = [
     Command(CommandID.TARGET_ENDPOINT, ":", "Show connected client IP and port"),
     Command(CommandID.SESSIONS, ":", "List all connected clients"),
     Command(CommandID.SESSION, ":", "Switch to an active client", "<id>"),
-    Command(CommandID.CLOSE, ":", "Terminate all clients and shutdown server or terminate specific client", "[<id>]"),
+    Command(
+        CommandID.CLOSE,
+        ":",
+        "Terminate all clients and shutdown server or terminate specific client",
+        "[<id>]",
+    ),
     Command(CommandID.KILL, ":", "Alias for :close <id>", "<id>"),
 ]
 
