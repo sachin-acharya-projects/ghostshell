@@ -1,6 +1,0 @@
-pypiwin32
-pycryptodome
-pyreadline3
-colorama
-pyngrok
-Werkzeug

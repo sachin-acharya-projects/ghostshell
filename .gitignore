@@ -1,13 +1,41 @@
-# Potentially Password containing file
-*.json
+# Environments
+.env
+.venv/
+env/
+venv/
+ENV/
 
-# Python Caches
-__pycache__
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
 
-# Virtual Environment
-base
-!Package/Base
+# Distribution / packaging
+build/
+dist/
+.eggs/
+*.egg-info/
+*.egg
 
-# Pyinstaller
-build
-app_entry.spec
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS config
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Static check caches
+.mypy_cache/
+.ruff_cache/
