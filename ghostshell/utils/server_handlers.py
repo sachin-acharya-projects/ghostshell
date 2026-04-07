@@ -208,14 +208,14 @@ def handle_client_specific(
         response = server.read_json(client)
         msg = server.print_response(response)
         if msg:
-            server._current_dir = msg
+            server._current_dir = msg  # type: ignore
 
     elif lc.startswith(CommandID.CD + " "):
         server.send_json(client, {"type": "command", "content": command})
         response = server.read_json(client)
         msg = server.print_response(response, show_output=False)
         if msg:
-            server._current_dir = msg
+            server._current_dir = msg  # type: ignore
 
     return None
 
