@@ -9,10 +9,14 @@ PIP := $(BIN)/pip
 # Package configuration
 PACKAGE := ghostshell
 BIN_NAME := ghostshell
+VERSION := $(shell grep -m 1 "version =" pyproject.toml | cut -d '"' -f 2)
+PROJECT_DIR := $(CURDIR)
 
 # Payload configuration
 PAYLOAD_HOST ?= 127.0.0.1
 PAYLOAD_PORT ?= 5555
+PAYLOAD_BASE_NAME := ghostshell-client
+PAYLOAD_NAME := $(PAYLOAD_BASE_NAME)-$(VERSION)
 
 help:
 	@echo "Usage: make [target] [variables]"
@@ -42,10 +46,10 @@ build: ## Build the Python package for distribution
 build-payload: ## Generate background client (Usage: make build-payload PAYLOAD_HOST=x PAYLOAD_PORT=y)
 	@echo "Building background payload for $(PAYLOAD_HOST):$(PAYLOAD_PORT)..."
 	@echo "import os; os.environ['GHOSTSHELL_HOST']='$(PAYLOAD_HOST)'; os.environ['GHOSTSHELL_PORT']='$(PAYLOAD_PORT)';" > build_env.py
-	@cat ghostshell/client_payload.py >> build_env.py
-	$(BIN)/pyinstaller --noconsole --onefile --name ghostshell-client --distpath bin/ --clean build_env.py
+	@cat "$(PACKAGE)/client_payload.py" >> build_env.py
+	"$(BIN)/pyinstaller" --noconsole --onefile --name "$(PAYLOAD_NAME)" --distpath bin/ --clean build_env.py
 	@rm build_env.py
-	@echo "Payload generated in bin/ghostshell-client"
+	@echo "Payload generated in bin/$(PAYLOAD_NAME)"
 
 publish: build ## Build and publish the package to PyPI
 	$(BIN)/twine upload dist/*
