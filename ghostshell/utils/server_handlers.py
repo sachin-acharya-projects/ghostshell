@@ -9,10 +9,12 @@ import threading
 import tty
 from typing import TYPE_CHECKING, List, Optional
 
+import questionary
 from werkzeug.utils import secure_filename
 
 from ..core.logger import log
 from ..utils.commands import ALL_COMMAND_GROUPS, CommandID
+from ..utils.prompts import checkbox_prompt, confirm_prompt, select_prompt, text_prompt
 
 if TYPE_CHECKING:
     from ..core.server import Server
@@ -62,7 +64,7 @@ def print_help() -> None:
 
 
 # Handler functions
-def handle_server_only(
+async def handle_server_only(
     server: "Server",
     command: str,
     client: Optional[socket.socket],
@@ -106,10 +108,25 @@ def handle_server_only(
             )
         return True
 
-    elif lc.startswith(CommandID.SESSION + " "):
+    elif lc.startswith(CommandID.SESSION):
         sid = command[len(CommandID.SESSION) + 1 :].strip()
+        if not sid:
+            if not server.clients:
+                log("No active clients connected.", severity="warning")
+                return True
+            choices = [
+                questionary.Choice(
+                    title=f"[{sid}] {ctx['username']}@{ctx['hostname']}", value=sid
+                )
+                for sid, ctx in server.clients.items()
+            ]
+            sid = await select_prompt("Select session to switch to:", choices)
+            if not sid:
+                return True
+
         if sid in server.clients:
             server.active_session_id = sid
+            log(f"Switched to session {sid}", severity="success")
         else:
             log(f"Session '{sid}' not found.", severity="error")
         return True
@@ -118,6 +135,7 @@ def handle_server_only(
         lc == CommandID.CLOSE
         or lc.startswith(CommandID.CLOSE + " ")
         or lc.startswith(CommandID.KILL + " ")
+        or lc == CommandID.KILL
     ):
         parts = command.split(" ", 1)
         base_cmd = parts[0].lstrip(":")
@@ -125,19 +143,46 @@ def handle_server_only(
 
         if base_cmd == CommandID.KILL:
             if not target_sid:
-                log("Usage: :kill <id>", severity="error")
+                if not server.clients:
+                    log("No active clients connected.", severity="warning")
+                    return True
+                choices = [
+                    questionary.Choice(
+                        title=f"[{sid}] {ctx['username']}@{ctx['hostname']}", value=sid
+                    )
+                    for sid, ctx in server.clients.items()
+                ]
+                selected_sids = await checkbox_prompt(
+                    "Select sessions to kill:", choices
+                )
+                if not selected_sids:
+                    return True
+
+                if await confirm_prompt(
+                    f"Are you sure you want to kill sessions: {', '.join(selected_sids)}?"
+                ):
+                    for sid in selected_sids:
+                        target_sock = server.clients[sid]["socket"]
+                        server.send_json(
+                            target_sock, {"type": "command", "content": "close_signal"}
+                        )
+                        server.close(target_sock)
+                        del server.clients[sid]
+                        if server.active_session_id == sid:
+                            server.active_session_id = None
+                    log(
+                        f"Sessions {', '.join(selected_sids)} terminated.",
+                        severity="success",
+                    )
                 return True
 
         if target_sid:
             if target_sid not in server.clients:
                 log(f"Session '{target_sid}' not found.", severity="error")
                 return True
-            confirmation = (
-                input(f"Are you sure you want to kill session {target_sid}? [Y/n] ")
-                .strip()
-                .lower()
-            )
-            if confirmation not in ("y", "yes", ""):
+            if not await confirm_prompt(
+                f"Are you sure you want to kill session {target_sid}?"
+            ):
                 return True
             target_sock = server.clients[target_sid]["socket"]
             server.send_json(
@@ -151,14 +196,9 @@ def handle_server_only(
             return True
         else:
             # Terminate all
-            confirmation = (
-                input(
-                    "Are you sure you want to close ALL sessions and shutdown the server? [Y/n] "
-                )
-                .strip()
-                .lower()
-            )
-            if confirmation not in ("y", "yes", ""):
+            if not await confirm_prompt(
+                "Are you sure you want to close ALL sessions and shutdown the server?"
+            ):
                 return True
             for sid, ctx in list(server.clients.items()):
                 server.send_json(
@@ -197,7 +237,7 @@ def handle_server_only(
     return None
 
 
-def handle_client_specific(
+async def handle_client_specific(
     server: "Server",
     client: socket.socket,
     command: str,
@@ -221,7 +261,7 @@ def handle_client_specific(
     return None
 
 
-def handle_app_specific(
+async def handle_app_specific(
     server: "Server",
     client: socket.socket,
     command: str,
@@ -235,8 +275,12 @@ def handle_app_specific(
     content = str(response.get("content", ""))
 
     if command == CommandID.GET_PASSWORDS:
-        print("\033[1;36mWhere do you want to save the passwords?")
-        user_path = input(">>> ").strip()
+        user_path = await text_prompt(
+            "Where do you want to save the passwords?", default="passwords.json"
+        )
+        user_path = user_path.strip()
+        if not user_path:
+            return None
 
         # Split path
         path = pathlib.Path(user_path)
@@ -253,11 +297,10 @@ def handle_app_specific(
 
         # Check for overwrite
         if full_path.exists():
-            log(
+            if not await confirm_prompt(
                 f"The file {full_path} already exists. Do you want to overwrite?",
-                severity="warning",
-            )
-            if input("\033[1;31mY/n: ").lower() in ("n", "no"):
+                default=False,
+            ):
                 return None
 
         # Write the content
@@ -277,7 +320,7 @@ def handle_app_specific(
     return None
 
 
-def handle_universal(
+async def handle_universal(
     server: "Server",
     client: socket.socket,
     command: str,

@@ -2,10 +2,17 @@ import asyncio
 import socket
 import sys
 import threading
-from typing import Any, Dict, Optional, Tuple, TypedDict
+from typing import Any, Dict, Iterable, Optional, Tuple, TypedDict
 
 from prompt_toolkit import ANSI, HTML, PromptSession
-from prompt_toolkit.completion import Completer, FuzzyWordCompleter, WordCompleter
+from prompt_toolkit.completion import (
+    CompleteEvent,
+    Completer,
+    Completion,
+    FuzzyWordCompleter,
+    WordCompleter,
+)
+from prompt_toolkit.document import Document
 from prompt_toolkit.key_binding import KeyBindings
 
 from ..config.settings import settings
@@ -181,7 +188,9 @@ class Server(TCPBase):
         fuzzy_completer = FuzzyWordCompleter(get_all_commands())
 
         class IntegratedCompleter(Completer):
-            def get_completions(self, document, complete_event):
+            def get_completions(
+                self, document: Document, complete_event: CompleteEvent
+            ) -> Iterable[Completion]:
                 if in_palette["active"]:
                     yield from fuzzy_completer.get_completions(document, complete_event)
                 else:
@@ -256,12 +265,14 @@ class Server(TCPBase):
                         log("No active session selected.", severity="error")
                 else:
                     status = (
-                        handle_server_only(self, command[1:], client_socket) or False
+                        await handle_server_only(self, command[1:], client_socket)
+                        or False
                     )
             elif command.startswith("@"):
                 if client_socket:
                     status = (
-                        handle_app_specific(self, client_socket, command[1:]) or False
+                        await handle_app_specific(self, client_socket, command[1:])
+                        or False
                     )
                 else:
                     log("No active session selected.", severity="error")
@@ -269,10 +280,13 @@ class Server(TCPBase):
                 if client_socket:
                     base = command.split(" ")[0]
                     if base in universal_names:
-                        status = handle_universal(self, client_socket, command) or False
+                        status = (
+                            await handle_universal(self, client_socket, command)
+                            or False
+                        )
                     elif base in client_names:
                         status = (
-                            handle_client_specific(self, client_socket, command)
+                            await handle_client_specific(self, client_socket, command)
                             or False
                         )
                     else:

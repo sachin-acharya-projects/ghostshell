@@ -21,6 +21,7 @@ dependencies = [
     "secretstorage>=3.3; sys_platform == 'linux'",
     "cryptography>=41.0; sys_platform == 'linux'",
     "prompt_toolkit>=3.0.0",
+    "questionary>=2.0.0",
 ]
 
 [project.scripts]
