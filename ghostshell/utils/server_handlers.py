@@ -1,5 +1,6 @@
 import json
 import os
+import pathlib
 import select
 import socket
 import sys
@@ -234,22 +235,41 @@ def handle_app_specific(
     content = str(response.get("content", ""))
 
     if command == CommandID.GET_PASSWORDS:
-        input_text = input("\033[1;36mFilename >> ")
-        filename, ext = os.path.splitext(input_text.strip())
-        fullname = secure_filename(filename + (ext if ext else ".json"))
+        print("\033[1;36mWhere do you want to save the passwords?")
+        user_path = input(">>> ").strip()
 
-        if os.path.exists(fullname):
-            log("File already exists. Overwrite?", severity="warning")
+        # Split path
+        path = pathlib.Path(user_path)
+        directory = path.parent
+        filename = path.name
+
+        # Ensuring directory exists (if provided)
+        if directory:
+            directory.mkdir(parents=True, exist_ok=True)
+
+        # Sanitize filename
+        safe_filename = secure_filename(filename)
+        full_path = directory / safe_filename
+
+        # Check for overwrite
+        if full_path.exists():
+            log(
+                f"The file {full_path} already exists. Do you want to overwrite?",
+                severity="warning",
+            )
             if input("\033[1;31mY/n: ").lower() in ("n", "no"):
                 return None
 
-        with open(fullname, "w") as f:
+        # Write the content
+        with open(full_path, "w") as file:
             try:
-                json.dump(json.loads(content), f, indent=4)
+                parsed_content = json.loads(content)
+                json.dump(parsed_content, file, indent=4)
             except json.JSONDecodeError:
-                f.write(content)
+                # Saving content as a plaintext
+                file.write(content)
 
-        log(f"Password(s) saved to {fullname}", severity="success")
+        log(f"Password(s) saved to {full_path}", severity="success")
 
     elif command in (CommandID.LIST_WIFI,) or command.startswith(CommandID.GET_WIFI):
         sys.stdout.write(content + "\n")
