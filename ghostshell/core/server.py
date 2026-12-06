@@ -1,8 +1,9 @@
 import asyncio
+import select
 import socket
 import sys
 import threading
-from typing import Any, Dict, Iterable, Optional, Tuple, TypedDict
+from typing import Any, Dict, Iterable, List, Optional, Tuple, TypedDict
 
 from prompt_toolkit import ANSI, HTML, PromptSession
 from prompt_toolkit.completion import (
@@ -51,6 +52,7 @@ class Server(TCPBase):
         self.active_session_id: Optional[str] = None
         self._session_counter = 1
         self._first_client_event = threading.Event()
+        self._clients_lock = threading.Lock()
 
     def listen(self) -> None:
         try:
@@ -136,30 +138,89 @@ class Server(TCPBase):
                 hostname = response.get("hostname", "Unknown")
                 username = response.get("username", "Unknown")
 
-                sess_id = str(self._session_counter)
-                self._session_counter += 1
+                with self._clients_lock:
+                    sess_id = str(self._session_counter)
+                    self._session_counter += 1
 
-                self.clients[sess_id] = {
-                    "socket": client,
-                    "address": address,
-                    "pwd": pwd,
-                    "hostname": hostname,
-                    "username": username,
-                }
+                    self.clients[sess_id] = {
+                        "socket": client,
+                        "address": address,
+                        "pwd": pwd,
+                        "hostname": hostname,
+                        "username": username,
+                    }
 
-                if not self._first_client_event.is_set():
-                    self._first_client_event.set()
+                    if not self._first_client_event.is_set():
+                        self._first_client_event.set()
 
-                if not self.active_session_id:
-                    self.active_session_id = sess_id
+                    if not self.active_session_id:
+                        self.active_session_id = sess_id
 
             except OSError:
                 break
 
     def get_active_client(self) -> Optional[socket.socket]:
-        if not self.active_session_id or self.active_session_id not in self.clients:
-            return None
-        return self.clients[self.active_session_id]["socket"]
+        with self._clients_lock:
+            if not self.active_session_id or self.active_session_id not in self.clients:
+                return None
+            return self.clients[self.active_session_id]["socket"]
+
+    def drop_session(
+        self, client: socket.socket, reason: str = "disconnected"
+    ) -> Optional[str]:
+        """Remove a disconnected or closed client session from the registry."""
+        removed_sid: Optional[str] = None
+        with self._clients_lock:
+            for sid, ctx in list(self.clients.items()):
+                if ctx["socket"] == client:
+                    removed_sid = sid
+                    del self.clients[sid]
+                    if self.active_session_id == sid:
+                        self.active_session_id = None
+                    break
+
+        self.close(client)
+        if removed_sid:
+            log(f"Session {removed_sid} {reason}.", severity="warning")
+        return removed_sid
+
+    def prune_dead_sessions(self) -> List[str]:
+        """Detect and remove any clients whose TCP sockets have closed."""
+        dead_sockets: List[socket.socket] = []
+        with self._clients_lock:
+            snapshot = list(self.clients.values())
+
+        for ctx in snapshot:
+            sock = ctx["socket"]
+            try:
+                readable, _, _ = select.select([sock], [], [], 0)
+                if readable and hasattr(socket, "MSG_PEEK"):
+                    peek = sock.recv(1, socket.MSG_PEEK)
+                    if peek == b"":
+                        dead_sockets.append(sock)
+            except OSError:
+                dead_sockets.append(sock)
+
+        removed: List[str] = []
+        for sock in dead_sockets:
+            sid = self.drop_session(sock, reason="disconnected")
+            if sid:
+                removed.append(sid)
+        return removed
+
+    def shutdown(self) -> None:
+        """Close all active client sockets and the listening server socket."""
+        with self._clients_lock:
+            sessions = list(self.clients.values())
+            self.clients.clear()
+            self.active_session_id = None
+
+        for session in sessions:
+            self.close(session["socket"])
+        try:
+            self.socket.close()
+        except OSError:
+            pass
 
     def _start_command_loop(self) -> None:
         """Entry point for the command loop. Uses a clean asyncio run loop."""
@@ -168,9 +229,7 @@ class Server(TCPBase):
         except (KeyboardInterrupt, EOFError, SystemExit):
             pass
         finally:
-            for session in self.clients.values():
-                self.close(session["socket"])
-            self.socket.close()
+            self.shutdown()
             print()
             print(self.farewell_statement)
 
@@ -220,13 +279,17 @@ class Server(TCPBase):
             if in_palette["active"]:
                 return HTML('<style bg="#333333"> COMMAND &gt; </style> ')
 
-            if not self.active_session_id or self.active_session_id not in self.clients:
-                return ANSI(self.get_prompt_string("NoSession", "Waiting", "~"))
+            with self._clients_lock:
+                if (
+                    not self.active_session_id
+                    or self.active_session_id not in self.clients
+                ):
+                    return ANSI(self.get_prompt_string("NoSession", "Waiting", "~"))
 
-            ctx = self.clients[self.active_session_id]
-            return ANSI(
-                self.get_prompt_string(ctx["username"], ctx["hostname"], ctx["pwd"])
-            )
+                ctx = self.clients[self.active_session_id]
+                return ANSI(
+                    self.get_prompt_string(ctx["username"], ctx["hostname"], ctx["pwd"])
+                )
 
         session: PromptSession[str] = PromptSession(
             completer=IntegratedCompleter(), key_bindings=kb, complete_while_typing=True
@@ -334,9 +397,9 @@ class Server(TCPBase):
         return self.print_response(response, show_output=print_on_success)
 
     def close(self, client: socket.socket) -> None:
+        """Close a specific client socket without shutting down the listening socket."""
         try:
             client.close()
-            self.socket.close()
         except OSError:
             pass
 

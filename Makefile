@@ -1,4 +1,4 @@
-.PHONY: help install lint format typecheck clean run-server run-client build publish build-payload
+.PHONY: help install lint format typecheck test clean run-server run-client build publish build-payload
 
 # Python environment variables
 PYTHON := python3
@@ -26,18 +26,20 @@ help:
 install: ## Setup virtual environment and install dependencies
 	$(PYTHON) -m venv $(VENV)
 	$(PIP) install --upgrade pip
-	$(PIP) install -e .
-	$(PIP) install ruff mypy build twine pyinstaller
+	$(PIP) install -e ".[dev]"
 
 lint: ## Run static analysis checks
-	$(BIN)/ruff check $(PACKAGE)/
+	$(BIN)/ruff check $(PACKAGE)/ tests/
 
 format: ## Apply automated code formatting
-	$(BIN)/ruff check --fix $(PACKAGE)/
-	$(BIN)/ruff format $(PACKAGE)/
+	$(BIN)/ruff check --fix $(PACKAGE)/ tests/
+	$(BIN)/ruff format $(PACKAGE)/ tests/
 
 typecheck: ## Run static type checking
 	$(BIN)/mypy $(PACKAGE)/
+
+test: ## Run automated test suite
+	$(BIN)/pytest -v
 
 build: ## Build the Python package for distribution
 	rm -rf dist/

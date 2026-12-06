@@ -2,7 +2,7 @@ import base64
 import json
 import os
 from pathlib import Path
-from typing import Optional, Tuple, cast
+from typing import Dict, List, Tuple, cast
 
 from Crypto.Cipher import AES
 
@@ -11,10 +11,11 @@ from .base import BaseBrowserExtractor
 
 class WindowsBrowserExtractor(BaseBrowserExtractor):
     """
-    Windows specific implementation leveraging win32crypt and DPAPI.
+    Windows specific implementation leveraging win32crypt and DPAPI
+    across all installed browser profiles.
     """
 
-    BROWSER_PATHS = {
+    BROWSER_PATHS: Dict[str, Tuple[str, str]] = {
         "Chrome": ("Google", "Chrome"),
         "Edge": ("Microsoft", "Edge"),
         "Brave": ("BraveSoftware", "Brave-Browser"),
@@ -23,39 +24,21 @@ class WindowsBrowserExtractor(BaseBrowserExtractor):
 
     def __init__(self) -> None:
         super().__init__()
-        self._user_local = Path(os.environ.get("USERPROFILE", "")) / "AppData" / "Local"
+        user_profile = Path(os.environ.get("USERPROFILE", ""))
+        self._user_local = user_profile / "AppData" / "Local"
+        appdata = os.environ.get("APPDATA")
+        self._user_roaming = (
+            Path(appdata) if appdata else user_profile / "AppData" / "Roaming"
+        )
 
-    def _get_base_path(self, browser: str) -> Optional[Path]:
+    def get_base_paths(self, browser: str) -> List[Path]:
         if browser not in self.BROWSER_PATHS:
-            return None
+            return []
         vendor, name = self.BROWSER_PATHS[browser]
-        return self._user_local / vendor / name / "User Data"
+        return [self._user_local / vendor / name / "User Data"]
 
-    def get_local_path(self, browser: str) -> Optional[Tuple[Path, Path]]:
-        base = self._get_base_path(browser)
-        if not base:
-            return None
-
-        local_state_path = base / "Local State"
-        login_data_path = base / "Default" / "Login Data"
-
-        return local_state_path, login_data_path
-
-    def get_history_path(self, browser: str) -> Optional[Path]:
-        base = self._get_base_path(browser)
-        if not base:
-            return None
-        return base / "Default" / "History"
-
-    def get_cookies_path(self, browser: str) -> Optional[Path]:
-        base = self._get_base_path(browser)
-        if not base:
-            return None
-        # Modern Chrome stores cookies in Network/Cookies
-        network_cookies = base / "Default" / "Network" / "Cookies"
-        if network_cookies.exists():
-            return network_cookies
-        return base / "Default" / "Cookies"
+    def get_firefox_base_paths(self) -> List[Path]:
+        return [self._user_roaming / "Mozilla" / "Firefox" / "Profiles"]
 
     def get_encryption_key(self, local_state_path: Path) -> bytes:
         try:

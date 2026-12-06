@@ -88,18 +88,24 @@ SERVER_COMMANDS: List[Command] = [
     Command(CommandID.KILL, ":", "Alias for :close <id>", "<id>"),
 ]
 
+_BROWSER_FLAGS = "[--browsers <csv>] [--output <file>] [--additional-paths <paths>]"
+
 APP_COMMANDS: List[Command] = [
     Command(
-        CommandID.GET_PASSWORDS, "@", "Extract and save browser passwords from client"
+        CommandID.GET_PASSWORDS,
+        "@",
+        "Extract and save browser passwords from client",
+        _BROWSER_FLAGS,
     ),
     Command(
         CommandID.GET_BROWSER_DATA,
         "@",
         "Interactively extract browser data (passwords, history, cookies)",
+        _BROWSER_FLAGS,
     ),
-    Command(CommandID.GET_HISTORY, "@", "Extract browser history"),
-    Command(CommandID.GET_COOKIES, "@", "Extract browser cookies"),
-    Command(CommandID.GET_BROWSER_ALL, "@", "Extract all browser data"),
+    Command(CommandID.GET_HISTORY, "@", "Extract browser history", _BROWSER_FLAGS),
+    Command(CommandID.GET_COOKIES, "@", "Extract browser cookies", _BROWSER_FLAGS),
+    Command(CommandID.GET_BROWSER_ALL, "@", "Extract all browser data", _BROWSER_FLAGS),
     Command(CommandID.LIST_WIFI, "@", "List saved Wi-Fi network profiles on client"),
     Command(CommandID.GET_WIFI, "@", "Retrieve the key for a specific SSID", "<ssid>"),
 ]
