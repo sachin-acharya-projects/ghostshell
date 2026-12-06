@@ -1,7 +1,7 @@
 import platform
-from typing import Dict, List
+from typing import Any, Dict, List
 
-from .base import BaseBrowserExtractor
+from .base import SUPPORTED_BROWSERS, BaseBrowserExtractor
 from .linux import LinuxBrowserExtractor
 from .windows import WindowsBrowserExtractor
 
@@ -14,15 +14,37 @@ class BrowserPasswordExtractor:
     extractor depending on the executing platform infrastructure.
     """
 
-    def extract_all(self) -> Dict[str, List[Dict[str, str]]]:
-        extractor: BaseBrowserExtractor
-
+    def _get_extractor(self) -> BaseBrowserExtractor | Dict[str, List[Dict[str, str]]]:
         if platform.system() == "Windows":
-            extractor = WindowsBrowserExtractor()
+            return WindowsBrowserExtractor()
         elif platform.system() == "Linux":
-            extractor = LinuxBrowserExtractor()
-        else:
-            return {"error": [{"password": "OS not supported for browser extraction."}]}
+            return LinuxBrowserExtractor()
+        return {"error": [{"password": "OS not supported for browser extraction."}]}
 
-        browsers = ["Chrome", "Edge", "Brave", "Chromium"]
-        return {b: extractor.extract(b) for b in browsers}
+    def extract_passwords(self) -> Dict[str, List[Dict[str, str]]]:
+        extractor = self._get_extractor()
+        if isinstance(extractor, dict):
+            return extractor
+
+        return {b: extractor.extract(b) for b in SUPPORTED_BROWSERS}
+
+    def extract_history(self) -> Dict[str, List[Dict[str, str]]]:
+        extractor = self._get_extractor()
+        if isinstance(extractor, dict):
+            return extractor
+
+        return {b: extractor.extract_history(b) for b in SUPPORTED_BROWSERS}
+
+    def extract_cookies(self) -> Dict[str, List[Dict[str, str]]]:
+        extractor = self._get_extractor()
+        if isinstance(extractor, dict):
+            return extractor
+
+        return {b: extractor.extract_cookies(b) for b in SUPPORTED_BROWSERS}
+
+    def extract_all(self) -> Dict[str, Any]:
+        return {
+            "passwords": self.extract_passwords(),
+            "history": self.extract_history(),
+            "cookies": self.extract_cookies(),
+        }

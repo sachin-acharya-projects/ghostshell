@@ -66,7 +66,7 @@ class Server(TCPBase):
                     conf.get_default().auth_token = settings.ngrok_auth_token
 
                     public_url = ngrok.connect(str(self.port), "tcp")
-                    ngrok_public_url = public_url.public_url
+                    ngrok_public_url = public_url.public_url or ""
                 connection_messages.extend(
                     [f"    tcp://{self.ip}:{self.port}", f"    {ngrok_public_url}"]
                 )

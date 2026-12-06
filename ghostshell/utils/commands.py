@@ -32,6 +32,10 @@ class CommandID(str, Enum):
 
     # App / payload
     GET_PASSWORDS = "get-passwords"
+    GET_BROWSER_DATA = "get-browser"
+    GET_HISTORY = "get-history"
+    GET_COOKIES = "get-cookies"
+    GET_BROWSER_ALL = "get-browser-all"
     LIST_WIFI = "list-wifi"
     GET_WIFI = "get-wifi"
 
@@ -88,6 +92,14 @@ APP_COMMANDS: List[Command] = [
     Command(
         CommandID.GET_PASSWORDS, "@", "Extract and save browser passwords from client"
     ),
+    Command(
+        CommandID.GET_BROWSER_DATA,
+        "@",
+        "Interactively extract browser data (passwords, history, cookies)",
+    ),
+    Command(CommandID.GET_HISTORY, "@", "Extract browser history"),
+    Command(CommandID.GET_COOKIES, "@", "Extract browser cookies"),
+    Command(CommandID.GET_BROWSER_ALL, "@", "Extract all browser data"),
     Command(CommandID.LIST_WIFI, "@", "List saved Wi-Fi network profiles on client"),
     Command(CommandID.GET_WIFI, "@", "Retrieve the key for a specific SSID", "<ssid>"),
 ]

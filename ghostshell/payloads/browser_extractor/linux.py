@@ -1,4 +1,6 @@
 import os
+from contextlib import closing
+from pathlib import Path
 from typing import Optional, Tuple
 
 from Crypto.Cipher import AES
@@ -22,37 +24,52 @@ class LinuxBrowserExtractor(BaseBrowserExtractor):
 
     def __init__(self) -> None:
         super().__init__()
-        self._config_path: str = os.path.expanduser("~/.config")
+        self._config_path = Path(os.path.expanduser("~/.config"))
 
-    def get_local_path(self, browser: str) -> Optional[Tuple[str, str]]:
+    def get_local_path(self, browser: str) -> Optional[Tuple[Path, Path]]:
         if browser not in self.BROWSER_PATHS:
             return None
 
         dir_name, profile = self.BROWSER_PATHS[browser]
-        local_state_path = os.path.join(self._config_path, dir_name, "Local State")
-        login_data_path = os.path.join(
-            self._config_path, dir_name, profile, "Login Data"
-        )
+        base = self._config_path / dir_name
+        local_state_path = base / "Local State"
+        login_data_path = base / profile / "Login Data"
 
         return local_state_path, login_data_path
 
-    def get_encryption_key(self, local_state_path: str) -> bytes:
+    def get_history_path(self, browser: str) -> Optional[Path]:
+        if browser not in self.BROWSER_PATHS:
+            return None
+        dir_name, profile = self.BROWSER_PATHS[browser]
+        return self._config_path / dir_name / profile / "History"
+
+    def get_cookies_path(self, browser: str) -> Optional[Path]:
+        if browser not in self.BROWSER_PATHS:
+            return None
+        dir_name, profile = self.BROWSER_PATHS[browser]
+        # Check modern Network/Cookies first
+        network_cookies = self._config_path / dir_name / profile / "Network" / "Cookies"
+        if network_cookies.exists():
+            return network_cookies
+        return self._config_path / dir_name / profile / "Cookies"
+
+    def get_encryption_key(self, local_state_path: Path) -> bytes:
         try:
             import secretstorage
         except ImportError:
             return b"peanuts"
 
         try:
-            bus = secretstorage.dbus_init()
-            collection = secretstorage.get_default_collection(bus)
-            for item in collection.get_all_items():
-                if item.get_label() in (
-                    "Chrome Safe Storage",
-                    "Chromium Safe Storage",
-                    "Brave Safe Storage",
-                    "Edge Safe Storage",
-                ):
-                    return item.get_secret()
+            with closing(secretstorage.dbus_init()) as bus:
+                collection = secretstorage.get_default_collection(bus)
+                for item in collection.get_all_items():
+                    if item.get_label() in (
+                        "Chrome Safe Storage",
+                        "Chromium Safe Storage",
+                        "Brave Safe Storage",
+                        "Edge Safe Storage",
+                    ):
+                        return item.get_secret()
         except Exception:
             pass
         return b"peanuts"
