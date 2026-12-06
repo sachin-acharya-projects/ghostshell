@@ -1,5 +1,7 @@
 import os
-from typing import Optional, Tuple
+from contextlib import closing
+from pathlib import Path
+from typing import Dict, List
 
 from Crypto.Cipher import AES
 from Crypto.Protocol.KDF import PBKDF2
@@ -9,50 +11,73 @@ from .base import BaseBrowserExtractor
 
 class LinuxBrowserExtractor(BaseBrowserExtractor):
     """
-    Linux specific implementation natively extracting from OS Keyrings
-    utilizing dbus secretstorage and cryptographic pipelines.
+    Linux specific implementation extracting from standard ~/.config, Snap,
+    and Flatpak browser directories using dbus secretstorage.
     """
 
-    BROWSER_PATHS = {
-        "Chrome": ("google-chrome", "Default"),
-        "Chromium": ("chromium", "Default"),
-        "Brave": ("BraveSoftware/Brave-Browser", "Default"),
-        "Edge": ("microsoft-edge", "Default"),
+    BROWSER_REL_DIRS: Dict[str, List[str]] = {
+        "Chrome": ["google-chrome"],
+        "Chromium": ["chromium"],
+        "Brave": ["BraveSoftware/Brave-Browser"],
+        "Edge": ["microsoft-edge"],
+    }
+
+    EXTRA_HOME_DIRS: Dict[str, List[str]] = {
+        "Chrome": [".var/app/com.google.Chrome/config/google-chrome"],
+        "Chromium": [
+            "snap/chromium/common/chromium",
+            ".var/app/org.chromium.Chromium/config/chromium",
+        ],
+        "Brave": [
+            "snap/brave/current/.config/BraveSoftware/Brave-Browser",
+            "snap/brave/common/.config/BraveSoftware/Brave-Browser",
+            ".var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser",
+        ],
+        "Edge": [".var/app/com.microsoft.Edge/config/microsoft-edge"],
     }
 
     def __init__(self) -> None:
         super().__init__()
-        self._config_path: str = os.path.expanduser("~/.config")
+        self._home_path = Path(os.path.expanduser("~"))
+        self._config_path = Path(os.path.expanduser("~/.config"))
 
-    def get_local_path(self, browser: str) -> Optional[Tuple[str, str]]:
-        if browser not in self.BROWSER_PATHS:
-            return None
+    def get_base_paths(self, browser: str) -> List[Path]:
+        paths: List[Path] = []
+        for rel in self.BROWSER_REL_DIRS.get(browser, []):
+            paths.append(self._config_path / rel)
+        for rel in self.EXTRA_HOME_DIRS.get(browser, []):
+            paths.append(self._home_path / rel)
+        return paths
 
-        dir_name, profile = self.BROWSER_PATHS[browser]
-        local_state_path = os.path.join(self._config_path, dir_name, "Local State")
-        login_data_path = os.path.join(
-            self._config_path, dir_name, profile, "Login Data"
-        )
+    def get_firefox_base_paths(self) -> List[Path]:
+        return [
+            self._home_path / ".mozilla" / "firefox",
+            self._home_path / "snap" / "firefox" / "common" / ".mozilla" / "firefox",
+            self._home_path
+            / ".var"
+            / "app"
+            / "org.mozilla.firefox"
+            / ".mozilla"
+            / "firefox",
+        ]
 
-        return local_state_path, login_data_path
-
-    def get_encryption_key(self, local_state_path: str) -> bytes:
+    def get_encryption_key(self, local_state_path: Path) -> bytes:
         try:
             import secretstorage
         except ImportError:
             return b"peanuts"
 
         try:
-            bus = secretstorage.dbus_init()
-            collection = secretstorage.get_default_collection(bus)
-            for item in collection.get_all_items():
-                if item.get_label() in (
-                    "Chrome Safe Storage",
-                    "Chromium Safe Storage",
-                    "Brave Safe Storage",
-                    "Edge Safe Storage",
-                ):
-                    return item.get_secret()
+            with closing(secretstorage.dbus_init()) as bus:
+                collection = secretstorage.get_default_collection(bus)
+                for item in collection.get_all_items():
+                    if item.get_label() in (
+                        "Chrome Safe Storage",
+                        "Chromium Safe Storage",
+                        "Brave Safe Storage",
+                        "Edge Safe Storage",
+                    ):
+                        return item.get_secret()
         except Exception:
             pass
         return b"peanuts"

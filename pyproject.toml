@@ -21,10 +21,21 @@ dependencies = [
     "secretstorage>=3.3; sys_platform == 'linux'",
     "cryptography>=41.0; sys_platform == 'linux'",
     "prompt_toolkit>=3.0.0",
+    "questionary>=2.0.0",
 ]
 
 [project.scripts]
 ghostshell = "ghostshell.main:main"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.4.0",
+    "mypy>=1.10.0",
+    "build>=1.2.0",
+    "twine>=5.0.0",
+    "pyinstaller>=6.0.0",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["ghostshell"]

@@ -1,7 +1,8 @@
 import base64
 import json
 import os
-from typing import Optional, Tuple, cast
+from pathlib import Path
+from typing import Dict, List, Tuple, cast
 
 from Crypto.Cipher import AES
 
@@ -10,10 +11,11 @@ from .base import BaseBrowserExtractor
 
 class WindowsBrowserExtractor(BaseBrowserExtractor):
     """
-    Windows specific implementation leveraging win32crypt and DPAPI.
+    Windows specific implementation leveraging win32crypt and DPAPI
+    across all installed browser profiles.
     """
 
-    BROWSER_PATHS = {
+    BROWSER_PATHS: Dict[str, Tuple[str, str]] = {
         "Chrome": ("Google", "Chrome"),
         "Edge": ("Microsoft", "Edge"),
         "Brave": ("BraveSoftware", "Brave-Browser"),
@@ -22,29 +24,23 @@ class WindowsBrowserExtractor(BaseBrowserExtractor):
 
     def __init__(self) -> None:
         super().__init__()
-        self._path_constants: str = os.path.join(
-            os.environ.get("USERPROFILE", ""),
-            "AppData",
-            "Local",
-            "%s",
-            "%s",
-            "User Data",
-            "%s",
+        user_profile = Path(os.environ.get("USERPROFILE", ""))
+        self._user_local = user_profile / "AppData" / "Local"
+        appdata = os.environ.get("APPDATA")
+        self._user_roaming = (
+            Path(appdata) if appdata else user_profile / "AppData" / "Roaming"
         )
 
-    def get_local_path(self, browser: str) -> Optional[Tuple[str, str]]:
+    def get_base_paths(self, browser: str) -> List[Path]:
         if browser not in self.BROWSER_PATHS:
-            return None
-
+            return []
         vendor, name = self.BROWSER_PATHS[browser]
-        relative_path = os.path.join("default", "Login Data")
+        return [self._user_local / vendor / name / "User Data"]
 
-        local_state_path = self._path_constants % (vendor, name, "Local State")
-        login_data_path = self._path_constants % (vendor, name, relative_path)
+    def get_firefox_base_paths(self) -> List[Path]:
+        return [self._user_roaming / "Mozilla" / "Firefox" / "Profiles"]
 
-        return local_state_path, login_data_path
-
-    def get_encryption_key(self, local_state_path: str) -> bytes:
+    def get_encryption_key(self, local_state_path: Path) -> bytes:
         try:
             import win32crypt  # type: ignore
         except ImportError:

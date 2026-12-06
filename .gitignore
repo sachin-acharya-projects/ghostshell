@@ -43,3 +43,6 @@ Thumbs.db
 
 # Generated payload
 bin/
+
+# Local browser extraction output
+browser_history.json
